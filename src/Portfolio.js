@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState, useCallback, useMemo } from "react";
+import React, { useRef, useEffect, useState, useCallback } from "react";
 import {
   motion,
   AnimatePresence,
@@ -27,6 +27,12 @@ import {
   Globe,
   ExternalLink,
   Lock,
+  Briefcase,
+  Bot,
+  Layers,
+  Server,
+  Rocket,
+  Check,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -188,6 +194,173 @@ const Logo = ({ className = "" }) => (
   </svg>
 );
 
+/* ------------------------------------------------------------------ */
+/*  Intro — logo draws itself, then flies into the navbar             */
+/* ------------------------------------------------------------------ */
+const EASE_DRAW = [0.65, 0, 0.35, 1];
+const draw = (delay, duration) => ({
+  initial: { pathLength: 0, opacity: 0 },
+  animate: { pathLength: 1, opacity: 1 },
+  transition: { pathLength: { delay, duration, ease: EASE_DRAW }, opacity: { delay, duration: 0.01 } },
+});
+
+const IntroLogo = ({ className = "" }) => (
+  <svg viewBox="0 0 100 100" className={className} fill="none" role="img" aria-label="Özgür Kaan Kaya">
+    <defs>
+      <linearGradient id="okk-grad-intro" x1="8" y1="6" x2="92" y2="94" gradientUnits="userSpaceOnUse">
+        <stop stopColor="#a78bfa" />
+        <stop offset="0.5" stopColor="#e879f9" />
+        <stop offset="1" stopColor="#fbbf24" />
+      </linearGradient>
+    </defs>
+
+    {/* ouroboros ring draws around */}
+    <motion.path
+      d="M86.14 38.26 A38 38 0 1 0 86.14 61.74"
+      stroke="url(#okk-grad-intro)"
+      strokeWidth="8"
+      strokeLinecap="round"
+      {...draw(0.1, 0.9)}
+    />
+
+    {/* double-K grows out from the centre */}
+    <g stroke="url(#okk-grad-intro)" strokeLinecap="round" strokeLinejoin="round">
+      <motion.path d="M50 50 V16" strokeWidth="6" {...draw(0.45, 0.45)} />
+      <motion.path d="M50 50 V84" strokeWidth="6" {...draw(0.45, 0.45)} />
+      {["M50 50 L74 26", "M50 50 L26 26", "M50 50 L26 74", "M50 50 L74 74"].map((d) => (
+        <motion.path key={d} d={d} strokeWidth="5.5" {...draw(0.62, 0.42)} />
+      ))}
+    </g>
+
+    {/* head bites the tail */}
+    <motion.path
+      d="M77 39 Q92 33 90.5 46 Q89 59 79 57 Q73 49 77 39 Z"
+      fill="url(#okk-grad-intro)"
+      initial={{ scale: 0, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={{ delay: 0.95, type: "spring", stiffness: 420, damping: 14 }}
+    />
+    <motion.circle
+      cx="84.5"
+      cy="43"
+      r="1.7"
+      fill="#0b0b16"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ delay: 1.15 }}
+    />
+
+    {/* umlaut dots drop in */}
+    {[32, 68].map((cx, i) => (
+      <motion.circle
+        key={cx}
+        cx={cx}
+        cy="5.5"
+        r="4.2"
+        fill="#fbbf24"
+        initial={{ y: -16, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 1.15 + i * 0.1, type: "spring", stiffness: 520, damping: 13 }}
+      />
+    ))}
+  </svg>
+);
+
+const Intro = ({ leaving, onLeave, onDone }) => {
+  const logoRef = useRef(null);
+  const [fly, setFly] = useState(null);
+
+  // draw → hold → leave (click / any key skips ahead)
+  useEffect(() => {
+    const t = setTimeout(onLeave, 2400);
+    window.addEventListener("keydown", onLeave);
+    document.body.style.overflow = "hidden";
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("keydown", onLeave);
+      document.body.style.overflow = "";
+    };
+  }, [onLeave]);
+
+  // measure the navbar slot and fly the logo into it
+  useEffect(() => {
+    if (!leaving) return;
+    const target = document.querySelector("[data-nav-logo]");
+    const el = logoRef.current;
+    if (!target || !el) {
+      onDone();
+      return;
+    }
+    const t = target.getBoundingClientRect();
+    const l = el.getBoundingClientRect();
+    setFly({
+      x: t.left + t.width / 2 - (l.left + l.width / 2),
+      y: t.top + t.height / 2 - (l.top + l.height / 2),
+      scale: t.width / l.width,
+    });
+  }, [leaving, onDone]);
+
+  const fade = { duration: 0.25 };
+
+  return (
+    <div
+      onClick={onLeave}
+      className={`fixed inset-0 z-[100] grid place-items-center ${leaving ? "pointer-events-none" : "cursor-pointer"}`}
+    >
+      <motion.div
+        aria-hidden
+        animate={{ opacity: leaving ? 0 : 1 }}
+        transition={{ duration: 0.8, ease: EASE_DRAW }}
+        className="absolute inset-0 bg-ink-950"
+      />
+      <motion.div
+        aria-hidden
+        initial={{ scale: 0.4, opacity: 0 }}
+        animate={leaving ? { opacity: 0 } : { scale: [0.4, 1.15, 1], opacity: [0, 0.9, 0.6] }}
+        transition={leaving ? fade : { duration: 1.6, ease: "easeOut" }}
+        className="pointer-events-none absolute h-80 w-80 rounded-full bg-violet-600/30 blur-[100px]"
+      />
+      <div className="relative flex flex-col items-center">
+        <motion.div
+          ref={logoRef}
+          animate={fly || { x: 0, y: 0, scale: 1 }}
+          transition={{ duration: 0.9, ease: [0.76, 0, 0.24, 1] }}
+          onAnimationComplete={() => fly && onDone()}
+          className="h-32 w-32 sm:h-40 sm:w-40"
+        >
+          <IntroLogo className="h-full w-full drop-shadow-[0_4px_24px_rgba(139,92,246,0.45)]" />
+        </motion.div>
+        <motion.div
+          initial={{ opacity: 0, y: 10, letterSpacing: "0.6em" }}
+          animate={leaving ? { opacity: 0, y: -6 } : { opacity: 1, y: 0, letterSpacing: "0.28em" }}
+          transition={leaving ? fade : { delay: 1.3, duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+          className="mt-9 font-display text-sm font-semibold uppercase text-slate-200"
+        >
+          Özgür Kaan Kaya
+        </motion.div>
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: leaving ? 0 : 1 }}
+          transition={leaving ? fade : { delay: 1.6, duration: 0.6 }}
+          className="mt-2 font-mono text-[11px] text-slate-500"
+        >
+          Genel Müdür · Metro Travel
+        </motion.div>
+      </div>
+    </div>
+  );
+};
+
+const shouldPlayIntro = () => {
+  try {
+    if (new URLSearchParams(window.location.search).has("intro")) return true;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    return !sessionStorage.getItem("okk-intro");
+  } catch (e) {
+    return true;
+  }
+};
+
 const links = [
   { id: "home", label: "Ana Sayfa" },
   { id: "about", label: "Hakkımda" },
@@ -195,7 +368,7 @@ const links = [
   { id: "projects", label: "Projeler" },
 ];
 
-const Navbar = () => {
+const Navbar = ({ introDone }) => {
   const [active, setActive] = useState("home");
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -238,8 +411,12 @@ const Navbar = () => {
         }`}
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-          <a href="#home" className="group flex items-center" aria-label="Özgür Kaan Kaya">
-            <Logo className="h-10 w-10 drop-shadow-[0_2px_10px_rgba(139,92,246,0.35)] transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-6" />
+          <a href="#home" data-nav-logo className="group flex h-10 w-10 items-center" aria-label="Özgür Kaan Kaya">
+            <Logo
+              className={`h-10 w-10 drop-shadow-[0_2px_10px_rgba(139,92,246,0.35)] transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-6 ${
+                introDone ? "" : "invisible"
+              }`}
+            />
           </a>
 
           <div className="hidden items-center gap-1 md:flex">
@@ -298,6 +475,9 @@ const Navbar = () => {
                     {l.label}
                   </a>
                 ))}
+                <a href="#contact" onClick={() => setOpen(false)} className="py-3 text-base font-semibold text-spark">
+                  Konuşalım
+                </a>
               </div>
             </motion.div>
           )}
@@ -310,9 +490,9 @@ const Navbar = () => {
 /* ------------------------------------------------------------------ */
 /*  Hero                                                              */
 /* ------------------------------------------------------------------ */
-const heroWords = ["otomasyon", "iç sistemler", "veri analizi", "kurumsal web"];
+const heroWords = ["seyahat teknolojisi", "ürün & platform", "iç sistemler", "veri & otomasyon"];
 
-const Hero = () => {
+const Hero = ({ ready }) => {
   const [wi, setWi] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setWi((i) => (i + 1) % heroWords.length), 2200);
@@ -324,6 +504,7 @@ const Hero = () => {
   return (
     <section id="home" className="relative flex min-h-screen items-center px-5 pt-28 pb-16">
       <div className="mx-auto w-full max-w-5xl">
+        {ready && (<>
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
@@ -334,7 +515,7 @@ const Hero = () => {
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
           </span>
-          Yazılım Geliştirme Uzmanı · Türkiye
+          Genel Müdür · Metro Travel
         </motion.div>
 
         <h1 className="font-display text-5xl font-bold leading-[1.08] tracking-tight text-white sm:text-7xl md:text-8xl">
@@ -367,7 +548,7 @@ const Hero = () => {
           transition={{ delay: 0.6, duration: 0.8 }}
           className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 font-display text-2xl font-medium text-slate-400 sm:text-3xl"
         >
-          <span>Python ile</span>
+          <span>Odak:</span>
           <span className="relative inline-grid h-[1.4em] overflow-hidden align-bottom">
             <AnimatePresence mode="wait">
               <motion.span
@@ -390,9 +571,9 @@ const Hero = () => {
           transition={{ delay: 0.8, duration: 0.8 }}
           className="mt-8 max-w-2xl text-base leading-relaxed text-slate-400 sm:text-lg"
         >
-          Yazılım Geliştirme Uzmanı olarak Python tabanlı iç sistemler, React ile kurumsal web
-          çözümleri ve uçtan uca otomasyonlar geliştiriyorum. Kodla süreçleri hızlandırmayı, veriyi
-          değere dönüştürmeyi ve işletmeleri daha akıllı çalıştırmayı seviyorum.
+          Metro Travel'ın Genel Müdürü olarak otobüs, otel ve uçak satışını tek çatıda toplayan
+          seyahat platformumuzu stratejisinden koduna kadar uçtan uca yönetiyorum. İş kararlarını ve
+          teknik mimariyi aynı masada kurmayı, süreçleri yazılımla hızlandırmayı seviyorum.
         </motion.p>
 
         <motion.div
@@ -424,9 +605,9 @@ const Hero = () => {
           className="mt-16 grid max-w-lg grid-cols-3 gap-6"
         >
           {[
-            { k: "5+", v: "Aktif proje" },
             { k: "20+", v: "Tamamlanan proje" },
-            { k: "2", v: "Ülkede yaşam" },
+            { k: "3", v: "Satış dikeyi tek platformda" },
+            { k: "2", v: "Ülkede iş deneyimi" },
           ].map((s) => (
             <div key={s.v}>
               <div className="font-display text-3xl font-bold text-white">{s.k}</div>
@@ -434,6 +615,7 @@ const Hero = () => {
             </div>
           ))}
         </motion.div>
+        </>)}
       </div>
     </section>
   );
@@ -443,8 +625,8 @@ const Hero = () => {
 /*  Tech marquee                                                      */
 /* ------------------------------------------------------------------ */
 const stack = [
-  "Python", "React.js", "Full-stack", "Otomasyon", "Veri Analizi", "Tailwind CSS",
-  "E-Fatura Otomasyonu", "Streamlit", "Plotly", "Excel", "Raporlama", "Süreç Optimizasyonu",
+  "TypeScript", "Next.js", "React", "NestJS", "Python", "PostgreSQL", "Prisma", "Redis · BullMQ",
+  "Docker", "Tailwind CSS", "Claude API", "Playwright", "Veri Analizi", "Otomasyon", "Ürün Yönetimi",
 ];
 
 const Marquee = () => (
@@ -482,18 +664,25 @@ const Heading = ({ index, title, kicker }) => (
 /* ------------------------------------------------------------------ */
 const skillGroups = [
   {
+    icon: Briefcase,
+    color: "text-spark",
+    dot: "bg-spark",
+    title: "Yönetim",
+    items: ["Şirket yönetimi", "Ürün & platform stratejisi", "Tedarikçi & iş ortaklıkları", "Süreç optimizasyonu"],
+  },
+  {
     icon: Code,
     color: "text-violet-400",
     dot: "bg-violet-400",
     title: "Geliştirme",
-    items: ["Python", "React.js", "Tailwind CSS", "Web Tasarım", "Otomasyon"],
+    items: ["TypeScript · Next.js · React", "NestJS · Node.js", "Python", "PostgreSQL · Redis", "Docker · Linux"],
   },
   {
     icon: TrendingUp,
-    color: "text-spark",
-    dot: "bg-spark",
-    title: "İş & Analiz",
-    items: ["Veri Analizi", "Raporlama", "İş Geliştirme", "Operasyon & Süreç Optimizasyonu"],
+    color: "text-fuchsia-400",
+    dot: "bg-fuchsia-400",
+    title: "Veri & AI",
+    items: ["Veri analizi & raporlama", "Otomasyon", "LLM entegrasyonları", "Dashboard & projeksiyon"],
   },
 ];
 
@@ -506,21 +695,22 @@ const About = () => (
         <div className="md:col-span-3">
           <Reveal>
             <p className="text-lg leading-relaxed text-slate-300">
-              Yazılım geliştirme ile yöneticiliği aynı kişide birleştiren çok yönlü bir
-              profesyonelim. Türkiye merkezli çalışıyor, hem teknik hem de operasyonel tarafta
-              üretken çözümler kuruyorum.
+              Yazılım geliştirme ile yöneticiliği aynı kişide birleştiren bir profesyonelim. Bugün
+              Metro Travel'ın Genel Müdürüyüm: şirketin stratejisini yönetirken platformumuzun
+              mimarisini ve kodunu da bizzat kuruyorum.
             </p>
           </Reveal>
           <Reveal delay={0.1}>
             <p className="mt-5 leading-relaxed text-slate-400">
-              Freelance tasarımcı olarak başladığım kariyerimde satış ve operasyonda görev aldıktan
-              sonra, Metro Holding bünyesinde gösterdiğim başarılar sonrası yönetim kuruluna girdim.
-              Şu anda Yazılım Geliştirme Uzmanı olarak Python tabanlı iç sistemler, React ile
-              tasarımlar ve kurumsal web çözümleri geliştiriyorum.
+              Polonya'da freelance web geliştirici ve hesap yöneticisi olarak başlayan kariyerim,
+              Metro Holding bünyesinde iş analistliğinden yönetim kuruluna, oradan yazılım geliştirme
+              uzmanlığına uzandı. Bu süreçte şubelerin sipariş ve tedarik sistemlerinden canlı
+              analitik panellere kadar grubun iç sistemlerini geliştirdim; bu birikimle Metro
+              Travel'ın genel müdürlüğünü üstlendim.
             </p>
           </Reveal>
 
-          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          <div className="mt-8 grid gap-4 sm:grid-cols-3">
             {skillGroups.map((g, i) => {
               const Icon = g.icon;
               return (
@@ -585,12 +775,24 @@ const About = () => (
 /* ------------------------------------------------------------------ */
 const experiences = [
   {
+    role: "Genel Müdür",
+    company: "Metro Travel",
+    date: "Ağustos 2026 – Halen",
+    location: "İstanbul, Türkiye",
+    icon: Briefcase,
+    current: true,
+    description: [
+      "Metro Turizm güvencesiyle otobüs, otel ve uçak satışını tek çatıda toplayan seyahat platformunun stratejisini ve kuruluşunu yönetiyorum.",
+      "Platformun mimarisini ve geliştirmesini bizzat üstleniyorum: TypeScript monorepo, Next.js, NestJS ve PostgreSQL üzerinde tedarikçi entegrasyonları, rezervasyon ve ödeme altyapısı.",
+      "Tedarikçi ve iş ortaklığı anlaşmalarını, mevzuat uyumunu, finans/mutabakat süreçlerini ve yayına alma planını yürütüyorum.",
+    ],
+  },
+  {
     role: "Yazılım Geliştirme Uzmanı",
     company: "Metro Holding",
-    date: "Şubat 2026 – Halen",
+    date: "Şubat 2026 – Ağustos 2026",
     location: "Türkiye",
     icon: Cpu,
-    current: true,
     description: [
       "Python kullanarak işletmelerimizin operasyonlarını yöneten yönetici (admin) arayüzleri geliştirdim.",
       "React ve frontend kütüphaneleriyle şirketimizin kurumsal web sitelerini geliştirdim.",
@@ -711,6 +913,41 @@ const Experience = () => (
 /* ------------------------------------------------------------------ */
 /*  Projects data                                                     */
 /* ------------------------------------------------------------------ */
+const flagship = {
+  title: "Metro Travel",
+  subtitle: "Otobüs · Otel · Uçak — tek çatı altında seyahat platformu",
+  domain: "Metro Travel",
+  images: ["/images/metro1.webp", "/images/metro2.webp", "/images/metro3.webp", "/images/metro4.webp"],
+  kind: "flagship",
+  tags: ["TypeScript", "Next.js 15", "NestJS", "PostgreSQL", "Redis", "Claude API"],
+  description:
+    "Metro Turizm güvencesiyle otobüs bileti, otel ve uçak satışını tek platformda birleştiren çok tedarikçili online seyahat acentesi (OTA). Genel Müdür olarak ürün vizyonundan mimariye, tedarikçi entegrasyonlarından ödeme altyapısına kadar platformu baştan sona kurdum.",
+  fullDescription:
+    "Metro Travel, Metro Turizm markasının güveniyle otobüs bileti, otel rezervasyonu ve uçak biletini tek çatı altında sunan çok tedarikçili bir seyahat platformu. Şirketin Genel Müdürü olarak hem iş modelini, tedarikçi anlaşmalarını ve yayına alma planını yönetiyor; hem de platformun mimarisini ve kodunu bizzat geliştiriyorum. Sistem, her tedarikçinin farklı API'sini ortak bir veri modeline çeviren adaptör katmanı, paralel arama, fiyatlandırma ve sıralama servisleri, saga tabanlı rezervasyon akışı ve çift kayıtlı muhasebe defteri üzerine kurulu.",
+  metrics: [
+    { k: "3", v: "Satış dikeyi" },
+    { k: "4", v: "Dil · TR EN BG KA" },
+    { k: "130+", v: "Veri modeli" },
+    { k: "1.300+", v: "Commit" },
+  ],
+  highlights: [
+    "Tedarikçiden bağımsız mimari: her tedarikçi API'si (SOAP/XML/REST) bir adaptörle ortak kanonik modele çevriliyor; arama paralel fan-out → tekilleştirme → sıralama → fiyatlandırma hattından geçiyor.",
+    "Güvenli satış zinciri: fiyat onayı gelmeden ödeme açılmıyor, rezervasyon idempotent; her satış değişmez bir anlık görüntü ve çift kayıtlı muhasebe defterine (ledger) yazılıyor.",
+    "Ödeme ve finans: 3D Secure sanal POS, iade/iptal durum makinesi, mutabakat, kur ve fiyatlandırma (markup) kuralları.",
+    "MetroPilot: Claude API ile çalışan, bütçeden başlayıp rota ve konaklama öneren yapay zekâ seyahat asistanı. Otel açıklamalarını yazan ve fotoğrafları seçip puanlayan AI hatları.",
+    "Müşteri deneyimi: koltuk seçimi ve güzergâh görünümü, harita üzerinde otel arama, Fırsat Radarı, Metro Para sadakat cüzdanı, 4 dil ve çoklu para birimi.",
+    "Yönetim: admin paneli (rezervasyon, finans, kampanya, sıralama, analitik, içerik) ve tedarikçi paneli.",
+    "Altyapı ve kalite: Docker, Caddy, sertleştirilmiş Ubuntu sunucular, yayın/yedek/sağlık betikleri; Playwright ile uçtan uca ve görsel QA turları, Web Vitals ölçümü.",
+  ],
+  stackGroups: [
+    { icon: Layers, title: "Frontend", items: ["Next.js 15 (App Router)", "React", "TypeScript", "Tailwind CSS", "shadcn/ui · Radix", "Framer Motion", "next-intl", "MapLibre GL"] },
+    { icon: Server, title: "Backend", items: ["NestJS", "Node.js", "NextAuth", "Zod", "Argon2"] },
+    { icon: Database, title: "Veri & Kuyruk", items: ["PostgreSQL 16", "Prisma", "Redis 7", "BullMQ"] },
+    { icon: Bot, title: "Yapay Zekâ", items: ["Claude API (Anthropic SDK)", "Claude Vision", "sharp"] },
+    { icon: Rocket, title: "Altyapı & Kalite", items: ["Turborepo · pnpm", "Docker", "Caddy", "Ubuntu", "Playwright", "Vitest", "Microsoft Clarity"] },
+  ],
+};
+
 const featured = [
   {
     title: "Şube Sipariş & Tedarik Otomasyonu",
@@ -737,6 +974,34 @@ const featured = [
       "Tüm işletmelerin satış-alış verilerini anlık olarak tek panelde toplayıp modelle projeksiyon üreten analitik arayüz.",
     fullDescription:
       "İşletmelerimizin satış, alış ve ürün bazlı tüm detaylarını anlık olarak tek panelde bir araya getiren analitik bir arayüz geliştirdim. Yönetim, hangi üründen ne kadar satıldığını/alındığını canlı olarak görebiliyor; sistem bu veriler üzerinde model çalıştırarak ileriye dönük projeksiyonlar üretiyor. Karar alma süreçlerini veriye dayalı ve hızlı hale getiren merkezî bir operasyon merkezi.",
+  },
+  {
+    title: "Çukurova Psikodrama — Kurumsal Web",
+    domain: "cukurovapsikodrama.com.tr",
+    url: "https://cukurovapsikodrama.com.tr",
+    images: ["/images/cukurova1.webp", "/images/cukurova2.webp", "/images/cukurova3.webp"],
+    emoji: "🎭",
+    accent: "from-violet-500/30 to-amber-400/15",
+    kind: "live",
+    tags: ["HTML/CSS/JS", "Google Apps Script", "Google Sheets", "Marka Uyarlama"],
+    description:
+      "Adana'daki psikolojik danışma merkezi için grup kaydı, başvuru ve blog altyapısı olan kurumsal web sitesi.",
+    fullDescription:
+      "Özel Çukurova Psikodrama ve Grup Çalışmaları Rehberlik ve Psikolojik Danışma Merkezi için kurumsal web sitesini tasarlayıp geliştirdim. Müşteriye iki farklı tasarım yönü sunup seçilen tasarım üzerinden geri bildirim turlarıyla ilerledim; kurum kimliğini (logo, ikon seti, renk sistemi) PDF kimlik çalışmasından çıkaran bir Python varlık hattı kurdum. Arka uçta sunucu maliyeti olmadan Google Apps Script kullandım: grup çalışmaları Google E-Tablo'dan yönetiliyor, kayıt ve başvuru formları tabloya düşüp ekibe e-posta bildirimi gönderiyor, blog yazıları doğrudan Google Dokümanlar'dan yayınlanıyor. Böylece merkez ekibi teknik bilgiye ihtiyaç duymadan içeriği kendisi güncelleyebiliyor.",
+  },
+  {
+    title: "Başak Tarım Market — İşletme Sitesi",
+    domain: "basaktarimmarket.com.tr",
+    url: "https://basaktarimmarket.com.tr",
+    images: ["/images/basak1.webp", "/images/basak2.webp", "/images/basak3.webp"],
+    emoji: "🌾",
+    accent: "from-lime-500/30 to-emerald-500/15",
+    kind: "live",
+    tags: ["HTML/CSS/JS", "Yerel SEO", "Schema.org", "Responsive"],
+    description:
+      "Edremit'teki tarım ve bahçe marketi için yerel aramaya odaklı, hızlı ve mobil uyumlu tanıtım sitesi.",
+    fullDescription:
+      "Edremit'te tohum, gübre, zirai ilaç ve bahçe makineleri satan Başak Tarım Market için tek sayfalık, hızlı yüklenen bir tanıtım sitesi tasarlayıp geliştirdim. Ürün grupları, mağaza galerisi, Google yorumları ve tek dokunuşla arama / yol tarifi butonlarıyla ziyaretçiyi doğrudan mağazaya yönlendirecek şekilde kurguladım. Yerel aramada görünürlük için LocalBusiness yapısal verisi (adres, konum, çalışma saatleri, puan) ve Open Graph etiketleri kullandım; framework kullanmadan saf HTML/CSS/JS ile hafif tuttum.",
   },
   {
     title: "Coffee Express — Kurumsal Web",
@@ -809,6 +1074,101 @@ const others = [
     images: ["/images/prediction_plot.png", "/images/coal_usage_trend.png", "/images/temperature_trend.png"],
   },
 ];
+
+/* --- Flagship (main project) card --- */
+const FlagshipCard = ({ project, onClick }) => {
+  const [slide, setSlide] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setSlide((s) => (s + 1) % project.images.length), 4200);
+    return () => clearInterval(t);
+  }, [project.images.length]);
+
+  return (
+    <Reveal>
+      <SpotlightCard className="overflow-hidden rounded-3xl glass">
+        <div className="grid lg:grid-cols-5">
+          {/* screenshot carousel */}
+          <button
+            onClick={onClick}
+            className="group relative block overflow-hidden bg-gradient-to-br from-orange-500/25 via-indigo-500/15 to-transparent text-left lg:col-span-3"
+            aria-label="Metro Travel detaylarını aç"
+          >
+            <div className="flex items-center gap-2 border-b border-white/10 bg-ink-950/40 px-4 py-2.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+              <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+              <span className="h-2.5 w-2.5 rounded-full bg-white/20" />
+              <span className="ml-2 flex-1 truncate rounded-md bg-ink-950/50 px-3 py-1 font-mono text-[11px] text-slate-400">
+                Bağlantı yakında paylaşılacak
+              </span>
+            </div>
+            <div className="relative aspect-[16/10] overflow-hidden">
+              <AnimatePresence mode="wait">
+                <motion.img
+                  key={slide}
+                  src={project.images[slide]}
+                  alt={project.title}
+                  initial={{ opacity: 0, scale: 1.02 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.6 }}
+                  className="absolute inset-0 h-full w-full object-cover object-top"
+                />
+              </AnimatePresence>
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-900/60 via-transparent to-transparent" />
+              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
+                {project.images.map((_, i) => (
+                  <span
+                    key={i}
+                    className={`h-1.5 rounded-full transition-all ${i === slide ? "w-6 bg-spark" : "w-1.5 bg-white/40"}`}
+                  />
+                ))}
+              </div>
+            </div>
+          </button>
+
+          {/* summary */}
+          <div className="flex flex-col p-7 lg:col-span-2">
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-spark/30 bg-spark/10 px-3 py-1 text-[11px] font-semibold text-spark">
+                <Sparkles size={12} /> Ana proje
+              </span>
+              <span className="rounded-full border border-white/10 px-3 py-1 text-[11px] text-slate-400">
+                Genel Müdür · Mimari & Geliştirme
+              </span>
+            </div>
+            <h3 className="font-display text-3xl font-bold text-white">{project.title}</h3>
+            <p className="mt-1 text-sm font-medium text-violet-300">{project.subtitle}</p>
+            <p className="mt-4 text-sm leading-relaxed text-slate-400">{project.description}</p>
+
+            <div className="mt-6 grid grid-cols-4 gap-3 border-y border-white/10 py-4">
+              {project.metrics.map((m) => (
+                <div key={m.v}>
+                  <div className="font-display text-xl font-bold text-white">{m.k}</div>
+                  <div className="mt-0.5 text-[10px] leading-tight text-slate-500">{m.v}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              {project.tags.map((tag) => (
+                <span key={tag} className="rounded-md bg-violet-500/10 px-2 py-1 font-mono text-[11px] text-violet-300">
+                  {tag}
+                </span>
+              ))}
+            </div>
+
+            <button
+              onClick={onClick}
+              className="mt-auto inline-flex items-center gap-2 self-start pt-6 text-sm font-semibold text-spark transition hover:gap-3"
+            >
+              Mimariyi ve tech stack'i incele <ArrowRight size={15} />
+            </button>
+          </div>
+        </div>
+      </SpotlightCard>
+    </Reveal>
+  );
+};
 
 /* --- Featured (browser-mockup) card --- */
 const FeaturedCard = ({ project, onClick, index }) => (
@@ -955,7 +1315,9 @@ const ProjectModal = ({ project, onClose }) => {
         exit={{ opacity: 0, scale: 0.97, y: 10 }}
         transition={{ type: "spring", stiffness: 260, damping: 26 }}
         onClick={(e) => e.stopPropagation()}
-        className="relative my-8 w-full max-w-3xl overflow-hidden rounded-3xl border border-white/10 bg-ink-900"
+        className={`relative my-8 w-full overflow-hidden rounded-3xl border border-white/10 bg-ink-900 ${
+          project.kind === "flagship" ? "max-w-4xl" : "max-w-3xl"
+        }`}
       >
         <button
           onClick={onClose}
@@ -1035,12 +1397,56 @@ const ProjectModal = ({ project, onClose }) => {
             ))}
           </div>
           <h3 className="font-display text-2xl font-bold text-white">{project.title}</h3>
-          {project.domain && (
+          {project.subtitle && <p className="mt-1 text-sm font-medium text-violet-300">{project.subtitle}</p>}
+          {project.domain && project.kind !== "flagship" && (
             <div className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-white/5 px-2.5 py-1 font-mono text-[11px] text-slate-400">
               {project.kind === "live" ? <Globe size={12} /> : <Lock size={12} />} {project.domain}
             </div>
           )}
           <p className="mt-4 leading-relaxed text-slate-400">{project.fullDescription}</p>
+
+          {project.highlights && (
+            <div className="mt-7">
+              <h4 className="mb-3 font-display text-sm font-bold uppercase tracking-widest text-slate-300">
+                Öne çıkanlar
+              </h4>
+              <ul className="space-y-2.5">
+                {project.highlights.map((h, i) => (
+                  <li key={i} className="flex gap-2.5 text-sm leading-relaxed text-slate-400">
+                    <Check size={15} className="mt-0.5 shrink-0 text-emerald-400" />
+                    {h}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {project.stackGroups && (
+            <div className="mt-7">
+              <h4 className="mb-3 font-display text-sm font-bold uppercase tracking-widest text-slate-300">
+                Tech stack
+              </h4>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {project.stackGroups.map((g) => {
+                  const Icon = g.icon;
+                  return (
+                    <div key={g.title} className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+                      <div className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-white">
+                        <Icon size={15} className="text-violet-300" /> {g.title}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {g.items.map((x) => (
+                          <span key={x} className="rounded bg-white/5 px-2 py-0.5 font-mono text-[11px] text-slate-300">
+                            {x}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="mt-6 flex flex-wrap gap-3">
             {project.github && (
@@ -1068,6 +1474,11 @@ const ProjectModal = ({ project, onClose }) => {
                 <Lock size={15} /> İç sistem · yetkiyle erişilir
               </span>
             )}
+            {project.kind === "flagship" && (
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/10 px-5 py-2.5 text-sm font-medium text-slate-400">
+                <Rocket size={15} /> Bağlantı yakında paylaşılacak
+              </span>
+            )}
           </div>
         </div>
       </motion.div>
@@ -1082,11 +1493,14 @@ const Projects = () => {
       <div className="mx-auto max-w-6xl">
         <Heading index="03" kicker="Seçili işler" title="Projelerim" />
 
-        {/* Featured — recent production systems */}
-        <Reveal className="mb-5 flex items-center gap-2 text-sm font-medium text-slate-400">
-          <Sparkles size={15} className="text-spark" /> Öne çıkan güncel çalışmalar
+        {/* Flagship */}
+        <FlagshipCard project={flagship} onClick={() => setActive(flagship)} />
+
+        {/* Featured — recent production systems & client sites */}
+        <Reveal className="mb-5 mt-16 flex items-center gap-2 text-sm font-medium text-slate-400">
+          <Sparkles size={15} className="text-spark" /> İç sistemler & müşteri projeleri
         </Reveal>
-        <div className="grid gap-6 sm:grid-cols-2">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {featured.map((proj, index) => (
             <FeaturedCard key={index} project={proj} index={index} onClick={() => setActive(proj)} />
           ))}
@@ -1111,390 +1525,107 @@ const Projects = () => {
 };
 
 /* ------------------------------------------------------------------ */
-/*  Contact — coffee-catch reveal game                                */
+/*  Contact                                                           */
 /* ------------------------------------------------------------------ */
 const contacts = [
-  { icon: Phone, label: "Telefon", value: "0544 811 55 31", href: "tel:05448115531" },
   { icon: Mail, label: "E-posta", value: "kayaozgurkaan@gmail.com", href: "mailto:kayaozgurkaan@gmail.com" },
-  { icon: Linkedin, label: "LinkedIn", value: "Özgür Kaan Kaya", href: "https://www.linkedin.com/in/ozgurkaankaya/" },
+  { icon: Linkedin, label: "LinkedIn", value: "in/ozgurkaankaya", href: "https://www.linkedin.com/in/ozgurkaankaya/" },
+  { icon: Phone, label: "Telefon", value: "0544 811 55 31", href: "tel:05448115531" },
   { icon: Github, label: "GitHub", value: "@odoublek", href: "https://github.com/odoublek" },
 ];
 
-/* --- Coffee data --- */
-const TEMPS = [
-  { id: "hot", label: "Sıcak Kahve", emoji: "🔥", grad: "from-amber-500/25 to-orange-600/10", ring: "hover:border-amber-400/60" },
-  { id: "cold", label: "Soğuk Kahve", emoji: "🧊", grad: "from-sky-500/25 to-cyan-600/10", ring: "hover:border-sky-400/60" },
+const topics = [
+  "Seyahat & turizm teknolojisi",
+  "İş ortaklığı & tedarikçi entegrasyonu",
+  "Kurumsal web siteleri",
+  "İç sistemler & otomasyon",
+  "Veri analizi & raporlama",
 ];
-
-const TEA = {
-  id: "tea",
-  label: "Çay",
-  emoji: "🍵",
-  fill: "from-red-950 via-orange-900 to-amber-500",
-  note: "Kahve içmiyorsan çayımız her zaman hazır — ince belli bardakta, tavşan kanı. Umarım bunu seversin.",
-};
-
-const DRINKS = {
-  hot: [
-    { id: "espresso", label: "Espresso", emoji: "☕", note: "Sade, sert, oyalanmadan işine bakan. Sabahları ilk bunu içerim; lafı uzatmadan işe koyulmak gibi." },
-    { id: "turk", label: "Türk Kahvesi", emoji: "🫖", note: "Yanında bir bardak su, karşında iyi bir sohbet. Acele etmeye gelmez — sağlam iş çıkarmak gibi, bir fincanının kırk yıl hatırı var." },
-    { id: "latte", label: "Latte", emoji: "🥛", note: "Sütüyle yumuşamış, dengeli bir kahve. Sert espressoyu sevmeyenlerin limanı; güzel bir orta yol." },
-    { id: "cappuccino", label: "Cappuccino", emoji: "☕", note: "Köpüğü tam kıvamında olsun isteyenlerdensin. Detaya bu kadar takılıyorsan iyi anlaşacağız." },
-  ],
-  cold: [
-    { id: "ice-latte", label: "Buzlu Latte", emoji: "🥤", note: "Sıcağı sevip serinlemek isteyenlerin kahvesi. Yumuşak ve ferah — arada kalanların en doğru tercihi." },
-    { id: "cold-brew", label: "Cold Brew", emoji: "🧊", note: "Saatlerce soğukta, sabırla demlenir. En çok emek isteyen ama en yumuşak içilen kahve; beklemenin karşılığını fazlasıyla verir." },
-    { id: "frappe", label: "Frappe", emoji: "🥤", note: "Açıkçası pek tercih etmem ama değişik tatlara saygım sonsuz. Farklı bir bakış açısı her zaman iyi gelir." },
-    { id: "ice-americano", label: "Buzlu Americano", emoji: "🧋", note: "Serin ve sert — benim de en sevdiğim soğuk kahve. Anlaşılan ilk görüşmede ne içeceğimiz şimdiden belli oldu." },
-  ],
-};
-
-/* --- Tilt card (pseudo-3D on hover) --- */
-const TiltCard = ({ children, className = "", onClick }) => {
-  const rx = useMotionValue(0);
-  const ry = useMotionValue(0);
-  const srx = useSpring(rx, { stiffness: 200, damping: 15 });
-  const sry = useSpring(ry, { stiffness: 200, damping: 15 });
-  const onMove = (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    ry.set(((e.clientX - r.left) / r.width - 0.5) * 16);
-    rx.set(-((e.clientY - r.top) / r.height - 0.5) * 16);
-  };
-  const reset = () => {
-    rx.set(0);
-    ry.set(0);
-  };
-  return (
-    <motion.button
-      onMouseMove={onMove}
-      onMouseLeave={reset}
-      onClick={onClick}
-      style={{ rotateX: srx, rotateY: sry, transformPerspective: 900 }}
-      whileTap={{ scale: 0.95 }}
-      className={className}
-    >
-      {children}
-    </motion.button>
-  );
-};
-
-const STEP_LABELS = ["Sıcaklık", "Kahve", "Servis"];
-
-const ContactReveal = () => {
-  const [step, setStep] = useState("temp"); // temp | type | brewing | done
-  const [temp, setTemp] = useState(null);
-  const [drink, setDrink] = useState(null);
-  const timerRef = useRef(null);
-
-  useEffect(() => () => clearTimeout(timerRef.current), []);
-
-  const chooseTemp = (t) => {
-    setTemp(t);
-    setStep("type");
-  };
-  const chooseDrink = (d) => {
-    setDrink(d);
-    setStep("brewing");
-    timerRef.current = setTimeout(() => setStep("done"), 2200);
-  };
-  const serveTea = () => {
-    clearTimeout(timerRef.current);
-    setDrink(TEA);
-    setStep("brewing");
-    timerRef.current = setTimeout(() => setStep("done"), 2200);
-  };
-  const restart = () => {
-    setTemp(null);
-    setDrink(null);
-    setStep("temp");
-  };
-
-  const stepIdx = step === "temp" ? 0 : step === "type" ? 1 : 2;
-  const done = step === "done";
-  const isCold = temp?.id === "cold";
-
-  // one-time confetti burst positions
-  const confetti = useMemo(
-    () =>
-      Array.from({ length: 18 }).map((_, i) => ({
-        x: (Math.random() * 2 - 1) * 280,
-        y: -(Math.random() * 180 + 70),
-        rot: Math.random() * 360,
-        delay: Math.random() * 0.25,
-        e: ["☕", "✨", "🎉", "🤎", "🔥", "🧊"][i % 6],
-      })),
-    []
-  );
-
-  return (
-    <div className="mt-10">
-      {/* Step indicator */}
-      <div className="mb-8 flex items-center justify-center gap-2 font-mono text-[11px]">
-        {STEP_LABELS.map((l, i) => (
-          <React.Fragment key={l}>
-            <span className={`flex items-center gap-1.5 ${i <= stepIdx ? "text-spark" : "text-slate-600"}`}>
-              <span
-                className={`grid h-5 w-5 place-items-center rounded-full border ${
-                  i <= stepIdx ? "border-spark/50 bg-spark/10" : "border-white/10"
-                }`}
-              >
-                {i + 1}
-              </span>
-              {l}
-            </span>
-            {i < STEP_LABELS.length - 1 && <span className="h-px w-6 bg-white/10" />}
-          </React.Fragment>
-        ))}
-      </div>
-
-      <AnimatePresence mode="wait">
-        {/* STEP 1 — temperature */}
-        {step === "temp" && (
-          <motion.div
-            key="temp"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -16 }}
-            transition={{ duration: 0.35 }}
-          >
-            <p className="mb-6 text-center font-display text-lg font-semibold text-white">
-              Bana bir kahve ısmarla — nasıl seversin?
-            </p>
-            <div className="mx-auto grid max-w-md grid-cols-2 gap-4">
-              {TEMPS.map((t) => (
-                <TiltCard
-                  key={t.id}
-                  onClick={() => chooseTemp(t)}
-                  className={`group rounded-2xl border border-white/10 bg-gradient-to-br ${t.grad} ${t.ring} p-6 text-center transition`}
-                >
-                  <div className="mb-2 text-5xl transition-transform duration-300 group-hover:scale-110">{t.emoji}</div>
-                  <div className="font-display text-lg font-bold text-white">{t.label}</div>
-                </TiltCard>
-              ))}
-            </div>
-            <div className="mt-6 text-center">
-              <button
-                onClick={serveTea}
-                className="font-mono text-xs text-slate-500 underline-offset-4 transition hover:text-slate-300 hover:underline"
-              >
-                kahve sevmiyorum →
-              </button>
-            </div>
-          </motion.div>
-        )}
-
-        {/* STEP 2 — drink type */}
-        {step === "type" && (
-          <motion.div
-            key="type"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -16 }}
-            transition={{ duration: 0.35 }}
-          >
-            <p className="mb-6 text-center font-display text-lg font-semibold text-white">
-              {isCold ? "Soğuk" : "Sıcak"} tarafı seçtin. Hangisi senin kahven?
-            </p>
-            <div className="mx-auto grid max-w-lg grid-cols-2 gap-3 sm:grid-cols-4">
-              {DRINKS[temp.id].map((d, i) => (
-                <motion.button
-                  key={d.id}
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.06 }}
-                  whileHover={{ y: -4, scale: 1.03 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => chooseDrink(d)}
-                  className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-center transition hover:border-spark/50 hover:bg-white/[0.06]"
-                >
-                  <div className="mb-1.5 text-3xl">{d.emoji}</div>
-                  <div className="text-xs font-semibold text-white">{d.label}</div>
-                </motion.button>
-              ))}
-            </div>
-            <div className="mt-6 text-center">
-              <button
-                onClick={() => setStep("temp")}
-                className="font-mono text-xs text-slate-500 underline-offset-4 transition hover:text-slate-300 hover:underline"
-              >
-                ← geri
-              </button>
-            </div>
-          </motion.div>
-        )}
-
-        {/* STEP 3 — brewing + done share the cup */}
-        {(step === "brewing" || step === "done") && (
-          <motion.div
-            key="cup"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.35 }}
-            className="relative flex flex-col items-center"
-          >
-            {/* confetti on done */}
-            {done && (
-              <div className="pointer-events-none absolute inset-x-0 top-10 z-20 flex justify-center">
-                {confetti.map((c, i) => (
-                  <motion.span
-                    key={i}
-                    initial={{ opacity: 0, x: 0, y: 0, rotate: 0 }}
-                    animate={{ opacity: [0, 1, 1, 0], x: c.x, y: c.y, rotate: c.rot }}
-                    transition={{ duration: 1.4, delay: c.delay, ease: "easeOut" }}
-                    className="absolute text-xl"
-                  >
-                    {c.e}
-                  </motion.span>
-                ))}
-              </div>
-            )}
-
-            {/* Cup */}
-            <div className="mb-5 flex flex-col items-center">
-              <div className="relative">
-                {/* steam (hot) */}
-                {!isCold && (
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 1 }}
-                    className="pointer-events-none absolute -top-9 left-1/2 flex -translate-x-1/2 gap-2"
-                  >
-                    {[0, 1, 2].map((i) => (
-                      <span
-                        key={i}
-                        className="steam h-9 w-1.5 rounded-full bg-white/50 blur-[2px]"
-                        style={{ animationDelay: `${i * 0.45}s` }}
-                      />
-                    ))}
-                  </motion.div>
-                )}
-                {/* handle */}
-                <span className="absolute -right-4 top-3 h-9 w-6 rounded-r-xl border-[3px] border-l-0 border-white/25" />
-                {/* body */}
-                <div className="relative h-24 w-28 overflow-hidden rounded-b-[2rem] rounded-t-md border-2 border-white/25 bg-white/[0.04]">
-                  <motion.div
-                    initial={{ height: "0%" }}
-                    animate={{ height: "88%" }}
-                    transition={{ duration: 1.8, ease: "easeInOut" }}
-                    className={`absolute inset-x-0 bottom-0 bg-gradient-to-t ${
-                      drink?.fill || (isCold ? "from-amber-900 via-amber-700 to-amber-500" : "from-amber-950 via-amber-800 to-amber-600")
-                    }`}
-                  >
-                    <div className="h-[3px] w-full bg-amber-100/70" />
-                  </motion.div>
-                  {/* ice cubes for cold */}
-                  {isCold &&
-                    [0, 1].map((i) => (
-                      <motion.span
-                        key={i}
-                        initial={{ y: -30, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1 }}
-                        transition={{ delay: 0.6 + i * 0.25, type: "spring", stiffness: 300, damping: 14 }}
-                        className="absolute text-sm"
-                        style={{ left: `${28 + i * 34}%`, bottom: `${22 + i * 16}%` }}
-                      >
-                        🧊
-                      </motion.span>
-                    ))}
-                </div>
-              </div>
-              {/* saucer */}
-              <div className="mt-1.5 h-2 w-40 rounded-full bg-white/10" />
-            </div>
-
-            <AnimatePresence mode="wait">
-              {!done ? (
-                <motion.p
-                  key="brewing"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="font-mono text-sm text-slate-400"
-                >
-                  Bir <span className="text-spark">{drink?.label}</span> hazırlanıyor…
-                </motion.p>
-              ) : (
-                <motion.div
-                  key="done"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ type: "spring", stiffness: 240, damping: 20 }}
-                  className="max-w-md text-center"
-                >
-                  <div className="mx-auto mb-3 inline-flex items-center gap-2 rounded-full border border-spark/30 bg-spark/10 px-4 py-1.5 font-display text-sm font-semibold text-spark">
-                    {drink?.emoji} {drink?.label} hazır!
-                  </div>
-                  <p className="text-sm leading-relaxed text-slate-300">{drink?.note}</p>
-                  <button
-                    onClick={restart}
-                    className="mt-3 font-mono text-xs text-slate-500 underline-offset-4 transition hover:text-slate-300 hover:underline"
-                  >
-                    ↺ başka bir kahve dene
-                  </button>
-                  <p className="mt-5 text-sm text-slate-400">
-                    Bunu ilk buluşmamızda ısmarlıyorum. İşte bana ulaşman için her şey 👇
-                  </p>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Contact cards — blurred until done */}
-      <motion.div
-        animate={{ filter: done ? "blur(0px)" : "blur(9px)", opacity: done ? 1 : 0.5 }}
-        transition={{ duration: 0.6 }}
-        className={`mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 ${done ? "" : "pointer-events-none select-none"}`}
-        aria-hidden={!done}
-      >
-        {contacts.map((c) => {
-          const Icon = c.icon;
-          const ext = c.href.startsWith("http");
-          return (
-            <a
-              key={c.label}
-              href={done ? c.href : undefined}
-              tabIndex={done ? 0 : -1}
-              {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              className="group flex flex-col items-center rounded-2xl border border-white/10 bg-white/[0.02] p-5 transition hover:-translate-y-1 hover:border-violet-400/50 hover:bg-white/5"
-            >
-              <Icon className="mb-3 text-violet-300 transition group-hover:scale-110 group-hover:text-spark" size={22} />
-              <div className="text-sm font-semibold text-white">{c.label}</div>
-              <div className="mt-0.5 break-all text-xs text-slate-500">{c.value}</div>
-            </a>
-          );
-        })}
-      </motion.div>
-    </div>
-  );
-};
 
 const Contact = () => (
   <section id="contact" className="relative px-5 py-28">
-    <div className="mx-auto max-w-4xl">
-      <Reveal>
-        <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-transparent p-8 text-center sm:p-14">
-          <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-violet-600/20 blur-[100px]" />
-          <div className="relative">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 font-mono text-xs text-slate-300">
-              <Sparkles size={13} className="text-spark" /> Birlikte çalışalım
-            </div>
-            <h2 className="font-display text-4xl font-bold text-white sm:text-5xl">
-              Bir sonraki projenize <span className="text-gradient">yaratıcı bir çözüm</span> mü arıyorsunuz?
-            </h2>
-            <p className="mx-auto mt-5 max-w-xl leading-relaxed text-slate-400">
-              Buraya kadar geldiğinize göre size katabileceğim değere dair bir fikriniz oluşmuştur.
-              Sizinle çalışmadan önce ben de sizi biraz tanımak isterim — hadi en sevdiğiniz kahveden
-              başlayalım. ☕
-            </p>
+    <div className="mx-auto max-w-6xl">
+      <Heading index="04" kicker="İletişim" title="Birlikte çalışalım" />
 
-            <ContactReveal />
+      <div className="grid gap-6 lg:grid-cols-5">
+        {/* pitch */}
+        <Reveal className="lg:col-span-3">
+          <div className="relative h-full overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.05] to-transparent p-8 sm:p-10">
+            <div className="pointer-events-none absolute -left-20 -top-24 h-72 w-72 rounded-full bg-violet-600/20 blur-[100px]" />
+            <div className="relative">
+              <h3 className="font-display text-3xl font-bold leading-tight text-white sm:text-4xl">
+                Bir sonraki projeniz için <span className="text-gradient">doğru çözümü</span> birlikte kuralım.
+              </h3>
+              <p className="mt-5 max-w-xl leading-relaxed text-slate-400">
+                İş ortaklığı, seyahat platformu entegrasyonları ya da işletmeniz için web ve yazılım
+                çözümleri hakkında konuşmak isterseniz bana doğrudan ulaşabilirsiniz. Mesajlarınıza
+                en kısa sürede dönüş yapıyorum.
+              </p>
+
+              <div className="mt-7 flex flex-wrap gap-2">
+                {topics.map((t) => (
+                  <span
+                    key={t}
+                    className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-slate-300"
+                  >
+                    <Check size={12} className="text-emerald-400" /> {t}
+                  </span>
+                ))}
+              </div>
+
+              <div className="mt-9 flex flex-wrap items-center gap-4">
+                <Magnetic
+                  href="mailto:kayaozgurkaan@gmail.com"
+                  className="group inline-flex cursor-pointer items-center gap-2 rounded-full bg-spark px-7 py-3.5 font-display text-sm font-bold text-ink-950 shadow-lg shadow-amber-500/20 transition-shadow hover:shadow-amber-500/40"
+                >
+                  <Mail size={16} /> E-posta gönder
+                </Magnetic>
+                <Magnetic
+                  href="https://www.linkedin.com/in/ozgurkaankaya/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 px-7 py-3.5 font-display text-sm font-semibold text-white transition hover:border-violet-400/60 hover:bg-white/5"
+                >
+                  <Linkedin size={16} /> LinkedIn'de bağlan
+                </Magnetic>
+              </div>
+            </div>
           </div>
-        </div>
-      </Reveal>
+        </Reveal>
+
+        {/* channels */}
+        <Reveal delay={0.1} className="lg:col-span-2">
+          <div className="flex h-full flex-col gap-3">
+            {contacts.map((c) => {
+              const Icon = c.icon;
+              const ext = c.href.startsWith("http");
+              return (
+                <a
+                  key={c.label}
+                  href={c.href}
+                  {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                  className="group flex flex-1 items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.02] px-5 py-4 transition hover:border-violet-400/50 hover:bg-white/5"
+                >
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 text-violet-300 transition group-hover:text-spark">
+                    <Icon size={19} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs text-slate-500">{c.label}</span>
+                    <span className="block truncate text-sm font-semibold text-white">{c.value}</span>
+                  </span>
+                  <ArrowUpRight
+                    size={17}
+                    className="shrink-0 text-slate-600 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-spark"
+                  />
+                </a>
+              );
+            })}
+            <div className="flex items-center gap-2 px-2 pt-1 text-xs text-slate-500">
+              <MapPin size={13} /> İstanbul, Türkiye
+            </div>
+          </div>
+        </Reveal>
+      </div>
     </div>
   </section>
 );
@@ -1503,9 +1634,35 @@ const Contact = () => (
 /*  Footer                                                            */
 /* ------------------------------------------------------------------ */
 const Footer = () => (
-  <footer className="border-t border-white/10 px-5 py-8">
-    <div className="mx-auto max-w-6xl text-center text-sm text-slate-500">
-      <span>© {new Date().getFullYear()} Özgür Kaan Kaya</span>
+  <footer className="border-t border-white/10 px-5 py-10">
+    <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 sm:flex-row">
+      <div className="flex items-center gap-3">
+        <Logo className="h-9 w-9" />
+        <div>
+          <div className="font-display text-sm font-bold text-white">Özgür Kaan Kaya</div>
+          <div className="text-xs text-slate-500">Genel Müdür · Metro Travel</div>
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        {contacts
+          .filter((c) => c.label !== "Telefon")
+          .map((c) => {
+            const Icon = c.icon;
+            const ext = c.href.startsWith("http");
+            return (
+              <a
+                key={c.label}
+                href={c.href}
+                aria-label={c.label}
+                {...(ext ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                className="grid h-9 w-9 place-items-center rounded-full border border-white/10 text-slate-400 transition hover:border-violet-400/50 hover:text-white"
+              >
+                <Icon size={16} />
+              </a>
+            );
+          })}
+      </div>
+      <div className="text-xs text-slate-500">© {new Date().getFullYear()} Özgür Kaan Kaya</div>
     </div>
   </footer>
 );
@@ -1514,13 +1671,25 @@ const Footer = () => (
 /*  Root                                                              */
 /* ------------------------------------------------------------------ */
 const Portfolio = () => {
+  const [phase, setPhase] = useState(() => (shouldPlayIntro() ? "intro" : "done")); // intro | leaving | done
+  const leaveIntro = useCallback(() => setPhase((p) => (p === "intro" ? "leaving" : p)), []);
+  const finishIntro = useCallback(() => {
+    try {
+      sessionStorage.setItem("okk-intro", "1");
+    } catch (e) {
+      // storage unavailable — intro simply plays again next visit
+    }
+    setPhase("done");
+  }, []);
+
   return (
     <div className="grain relative min-h-screen font-sans">
+      {phase !== "done" && <Intro leaving={phase === "leaving"} onLeave={leaveIntro} onDone={finishIntro} />}
       <Aurora />
       <CursorGlow />
       <div className="relative z-10">
-        <Navbar />
-        <Hero />
+        <Navbar introDone={phase === "done"} />
+        <Hero ready={phase !== "intro"} />
         <Marquee />
         <About />
         <Experience />
