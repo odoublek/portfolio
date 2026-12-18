@@ -19,6 +19,9 @@
 
 html {
   scroll-behavior: smooth;
+  /* mobile browsers ignore body-only overflow-x and widen the layout viewport */
+  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
@@ -26,6 +29,7 @@ body {
   color: #e7e7f0;
   font-family: 'Inter', system-ui, sans-serif;
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* --- Selection --- */

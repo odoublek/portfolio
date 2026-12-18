@@ -72,7 +72,7 @@ const CursorGlow = () => {
     <div
       ref={ref}
       aria-hidden
-      className="pointer-events-none fixed left-0 top-0 z-[2] h-[500px] w-[500px] rounded-full opacity-60 mix-blend-screen"
+      className="pointer-events-none fixed left-0 top-0 z-[2] hidden h-[500px] w-[500px] rounded-full opacity-60 mix-blend-screen [@media(pointer:fine)]:block"
       style={{
         background:
           "radial-gradient(circle, rgba(139,92,246,0.15), rgba(217,70,239,0.06) 40%, transparent 70%)",
@@ -630,7 +630,7 @@ const stack = [
 ];
 
 const Marquee = () => (
-  <div className="marquee-mask relative border-y border-white/5 bg-white/[0.015] py-5">
+  <div className="marquee-mask relative overflow-hidden border-y border-white/5 bg-white/[0.015] py-5">
     <div className="flex w-max animate-marquee gap-4">
       {[...stack, ...stack].map((s, i) => (
         <span
@@ -1683,7 +1683,7 @@ const Portfolio = () => {
   }, []);
 
   return (
-    <div className="grain relative min-h-screen font-sans">
+    <div className="grain relative min-h-screen overflow-x-clip font-sans">
       {phase !== "done" && <Intro leaving={phase === "leaving"} onLeave={leaveIntro} onDone={finishIntro} />}
       <Aurora />
       <CursorGlow />
